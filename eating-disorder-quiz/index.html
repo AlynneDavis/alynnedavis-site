@@ -855,6 +855,10 @@
           'Last Name': nameParts[nameParts.length - 1] || data.name || 'Quiz lead',
           'Email': data.email || '',
           'Phone': '',
+          // Own Lead Source so the CRM auto-response rule can skip quiz takers
+          // (it sends the consultation "your message came through" email).
+          // Requires "Food & Body Quiz" as a Lead Source picklist value.
+          'Lead Source': 'Food & Body Quiz',
           'Description': (suspected ? '[FLAGGED: possible automated submission, check before replying]\n\n' : '')
             + '\u2022 SOURCE: Food & Body Quiz\n'
             + '\u2022 ITEMS CHECKED: ' + total + '\n'
