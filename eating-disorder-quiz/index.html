@@ -695,8 +695,11 @@
               <label for="quiz-email-input">Email Address</label>
               <input type="email" id="quiz-email-input" name="email" placeholder="your@email.com" required autocomplete="email">
             </div>
+            <div class="form-group">
+              <label class="checkbox-option"><input type="checkbox" name="newsletter" value="Yes"> <span>Yes, send me Alynne&rsquo;s occasional letters on food, body and coming back to yourself. Unsubscribe anytime.</span></label>
+            </div>
             <button type="submit" class="btn">Reveal My Reflection &darr;</button>
-            <p class="quiz-privacy">Your information is private and will never be shared. You can unsubscribe at any time.</p>
+            <p class="quiz-privacy">Your information is private and will never be shared. Your reflection appears either way, and nothing adds you to a mailing list unless you tick the box.</p>
           </form>
         </div>
       </div>
@@ -823,6 +826,47 @@
       }, 80);
     });
 
+    // ── Zoho Campaigns: "Food and Body Quiz" list (form "Quiz Opt-In") ──
+    // Values from that form's embed code, 2026-12-07. Same .com host and
+    // account (zx/zctd) as the general newsletter in js/main.js. Posts into a
+    // hidden iframe so the visitor never leaves her results. A failure here
+    // must never cost the CRM lead, so everything is wrapped.
+    function subscribeToQuizList(email, name) {
+      try {
+        var host = 'zujep-zgpm.maillist-manage.com';
+        var frame = document.getElementById('zc-quiz-optin-sink');
+        if (!frame) {
+          frame = document.createElement('iframe');
+          frame.id = 'zc-quiz-optin-sink';
+          frame.name = 'zc-quiz-optin-sink';
+          frame.style.display = 'none';
+          document.body.appendChild(frame);
+        }
+        var f = document.createElement('form');
+        f.method = 'POST';
+        f.action = 'https://' + host + '/weboptin.zc';
+        f.target = 'zc-quiz-optin-sink';
+        f.style.display = 'none';
+        var fields = {
+          CONTACT_EMAIL: email || '', FIRSTNAME: (name || '').trim(),
+          zcld: '112b6b96937e5ae1c', zctd: '112b6b96937a107a9', zx: '133b9bf30',
+          zc_formIx: '3z257e3290984b6e3ff016c669805ea5e6ce39a111b9ac826c4be5b0cb09e92fbd',
+          viewFrom: 'URL_ACTION', zcvers: '3.0', submitType: 'optinCustomView',
+          mode: 'OptinCreateView', formType: 'QuickForm', zc_trackCode: 'ZCFORMVIEW',
+          oldListIds: '', emailReportId: '', document_domain: '', zc_Url: host,
+          new_optin_response_in: '0', duplicate_optin_response_in: '0'
+        };
+        Object.keys(fields).forEach(function(k) {
+          var i = document.createElement('input');
+          i.type = 'hidden'; i.name = k; i.value = fields[k];
+          f.appendChild(i);
+        });
+        document.body.appendChild(f);
+        f.submit();
+        setTimeout(function() { f.remove(); }, 2000);
+      } catch (err) {}
+    }
+
     // ── Email form submission ──
     document.getElementById('quiz-email-form').addEventListener('submit', async function(e) {
       e.preventDefault();
@@ -844,6 +888,11 @@
       var dominant = getDominantPattern();
       var scoresSummary = Object.entries(scores).map(function(e){ return e[0] + ':' + e[1]; }).join(', ');
 
+      // Opted in: add name + email ONLY (never scores) to the Zoho Campaigns
+      // "Food and Body Quiz" list, which starts the quiz follow-up workflow.
+      // Skipped for suspected bots; the lead itself still goes to CRM below.
+      if (data.newsletter && !suspected) subscribeToQuizList(data.email, data.name);
+
       // Goes to Zoho CRM, the same place every other form on the site lands.
       // This used to post to a Supabase function whose project no longer
       // exists, inside a try/catch that swallowed the failure, so every quiz
@@ -864,6 +913,7 @@
             + '\u2022 ITEMS CHECKED: ' + total + '\n'
             + '\u2022 DOMINANT PATTERN: ' + dominant + '\n'
             + '\u2022 SCORES: ' + scoresSummary + '\n'
+            + '\u2022 NEWSLETTER OPT-IN: ' + (data.newsletter ? 'Yes' : 'No') + '\n'
         });
       } catch (err) {
         if (errorEl) {
